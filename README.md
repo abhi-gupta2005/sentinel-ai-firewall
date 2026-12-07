@@ -26,7 +26,7 @@ Prerequisites: Python 3.11+ (tested on 3.13 and 3.14), Node.js 20+ and Git Bash 
 
 ```bash
 ./run.bash            # installs what is missing, starts API + dashboard, opens the browser
-./run.bash --test     # also runs the 512 backend tests first
+./run.bash --test     # also runs the 514 backend tests first
 ./run.bash --bench    # also runs the red-team benchmark
 ```
 
@@ -44,14 +44,33 @@ cd backend && python -m venv .venv && .venv/Scripts/pip install -r requirements-
 cd frontend && npm install && npm run dev
 ```
 
-### Docker
+### Deploy a public demo (free)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/abhi-gupta2005/sentinel-ai-firewall)
+
+The root `Dockerfile` builds one container, and `render.yaml` deploys it to Render's free plan:
+
+- The dashboard is the only public port. The API listens on `127.0.0.1` inside the container and is reached only through the dashboard's server-side proxy.
+- It runs in production mode, with a random API key generated at each boot and shared only inside the container. The API docs are off.
+- **Visitors are read-only.** They can scan prompts and outputs, try the protected chat (offline mock LLM) and browse events and benchmark results. Running benchmarks, editing the policy and approving tool calls are disabled, because no admin key is configured.
+- Rate limiting applies per visitor IP (60/min, burst 20).
+- A real benchmark run of both detectors is stored at startup, so the Red-Team Lab has data.
+- The free plan sleeps after inactivity, so the first visit can take about a minute. Its disk is temporary, so events reset on each restart.
+
+The same image runs on any Docker host:
+
+```bash
+docker build -t sentinel-ai . && docker run -p 3000:3000 sentinel-ai
+```
+
+### Docker (separate services)
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-The Dockerfiles and compose file were written for this project but have **not** been built here, because Docker was not installed on the development machine. CI builds and tests the backend and the dashboard without Docker.
+The Docker images have **not** been built on the development machine, because Docker wasn't installed there. The container's start script (`deploy/start.sh`) was tested locally against the standalone dashboard build. CI builds and tests the backend and the dashboard.
 
 ## Benchmark results
 
@@ -133,7 +152,7 @@ backend/
   app/db/            SQLAlchemy models and stores (SQLite)
   app/benchmark/     dataset, runner, metrics, baseline, CLI
   policies/default.yaml
-  tests/             512 tests
+  tests/             514 tests
 frontend/            Next.js 16 + Tailwind v4 dashboard (server-side API proxy)
 docs/                architecture diagram, threat model, benchmark methodology, results
 run.bash             one-command local launcher

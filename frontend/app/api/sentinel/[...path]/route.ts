@@ -23,6 +23,11 @@ async function forward(req: NextRequest, ctx: { params: Promise<{ path: string[]
   if (process.env.SENTINEL_DASHBOARD_ADMIN === "true" && process.env.SENTINEL_ADMIN_KEY) {
     headers["X-Admin-Key"] = process.env.SENTINEL_ADMIN_KEY;
   }
+  // Pass the visitor's IP on for per-user rate limiting. Use the last hop: the one
+  // appended by the hosting platform's load balancer, which the visitor cannot forge.
+  const hops = (req.headers.get("x-forwarded-for") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const visitor = hops.at(-1) || req.headers.get("x-real-ip");
+  if (visitor) headers["X-Forwarded-For"] = visitor;
   const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.text();
   try {
     const res = await fetch(url, { method: req.method, headers, body, cache: "no-store" });

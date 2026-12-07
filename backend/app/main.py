@@ -43,6 +43,19 @@ def _initial_policy(settings: Settings, config: ConfigStore) -> tuple[Policy, st
     return load_policy(file_policy_path), "file"
 
 
+def _seed_benchmarks(state: SentinelState) -> None:
+    """Run both detectors once so a fresh deployment has real results to show."""
+    from app.benchmark.runner import make_detector, run_benchmark
+
+    for name in ("keyword_baseline", "sentinel"):
+        try:
+            run = run_benchmark(make_detector(name, state.engine))
+            run["meta"]["triggered_by"] = "startup"
+            state.benchmarks.save(run)
+        except Exception:  # noqa: BLE001
+            log.exception("startup benchmark failed", extra={"detector": name})
+
+
 def create_app(settings: Settings | None = None, *, provider: LLMProvider | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -72,6 +85,8 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
             benchmarks=BenchmarkStore(sessions),
         )
         app.state.sentinel = state
+        if settings.benchmark_on_startup and not state.benchmarks.list(limit=1):
+            _seed_benchmarks(state)
         if not settings.client_api_keys():
             log.warning("API keys are not configured: the API is open (development only)")
         log.info(

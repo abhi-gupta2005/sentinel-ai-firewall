@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, Request
 
-from app.api.security import RateLimiter, authenticate_client, authorize_admin
+from app.api.security import RateLimiter, authenticate_client, authorize_admin, client_ip
 from app.config import Settings
 from app.core.models import ScanResultBase
 from app.core.pipeline import FirewallEngine
@@ -74,7 +74,11 @@ State = Annotated[SentinelState, Depends(get_state)]
 def client(request: Request, state: State) -> str:
     """Authenticate and rate-limit. Returns the anonymised client id."""
     client_id = authenticate_client(request, state.settings)
-    state.limiter.check(client_id)
+    bucket = client_id
+    if state.settings.trust_proxy_headers and client_id.startswith("key:"):
+        # Behind a trusted proxy that shares one key (the dashboard), limit per end-user IP.
+        bucket = f"{client_id}|ip:{client_ip(request, state.settings)}"
+    state.limiter.check(bucket)
     return client_id
 
 

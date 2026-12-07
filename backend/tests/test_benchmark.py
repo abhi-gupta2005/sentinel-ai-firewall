@@ -179,3 +179,21 @@ def test_benchmark_run_requires_admin_when_configured():
 
 def test_benchmark_rejects_unknown_detector(api):
     assert api.post("/api/v1/benchmark/run", json={"detector": "nope"}).status_code == 422
+
+
+def test_benchmark_seeded_on_startup():
+    settings = Settings(database_url="sqlite:///:memory:", benchmark_on_startup=True)
+    with TestClient(create_app(settings)) as c:
+        items = c.get("/api/v1/benchmark/results").json()["items"]
+        assert {i["detector"] for i in items} == {"sentinel", "keyword_baseline"}
+        assert all(i["total_cases"] == 300 for i in items)
+
+
+def test_rate_limit_is_per_ip_behind_trusted_proxy():
+    settings = Settings(database_url="sqlite:///:memory:", api_keys="shared-proxy-key-123456",
+                        trust_proxy_headers=True, rate_limit_per_minute=1, rate_limit_burst=2)
+    with TestClient(create_app(settings)) as c:
+        def get(ip):
+            return c.get("/api/v1/events", headers={"X-API-Key": "shared-proxy-key-123456", "X-Forwarded-For": ip})
+        assert [get("203.0.113.1").status_code for _ in range(3)] == [200, 200, 429]
+        assert get("203.0.113.2").status_code == 200

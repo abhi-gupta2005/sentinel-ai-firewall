@@ -89,6 +89,8 @@ class Settings(BaseSettings):
     # If unset, a random per-process key is used: fingerprints are then only
     # comparable within one run, which is the safe default.
     audit_hmac_key: SecretStr | None = None
+    # Store a sentinel + keyword-baseline benchmark run at startup when none exists (public demos).
+    benchmark_on_startup: bool = False
 
     def resolved_policy_path(self) -> Path:
         path = self.policy_path

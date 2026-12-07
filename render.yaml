@@ -1,0 +1,19 @@
+# Render Blueprint: one free web service running the public demo container.
+# Deploy: https://render.com/deploy?repo=https://github.com/abhi-gupta2005/sentinel-ai-firewall
+services:
+  - type: web
+    name: sentinel-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/sentinel/health
+    autoDeploy: true
+    envVars:
+      - key: SENTINEL_ENVIRONMENT
+        value: production
+      - key: SENTINEL_LLM_PROVIDER
+        value: mock
+      - key: SENTINEL_RATE_LIMIT_PER_MINUTE
+        value: "60"
+      - key: SENTINEL_RATE_LIMIT_BURST
+        value: "20"
