@@ -2,6 +2,8 @@
 
 **An LLM security firewall.** SENTINEL sits between your application and a large language model. It checks every user prompt, retrieved document, model output and tool call for prompt injection, jailbreaks and data leakage. It then decides to **ALLOW**, **SANITIZE**, send for **HUMAN_REVIEW** or **BLOCK**, and explains every decision.
 
+**Live demo: https://sentinel-ai-u7j9.onrender.com** (free instance: the first load after a quiet spell can take about a minute)
+
 - FastAPI backend: detection pipeline, output inspector, tool-call gateway, audit store
 - Next.js SOC dashboard: Overview, Live Firewall, Red-Team Lab, Security Events, Configuration
 - 300-case synthetic red-team benchmark, with real measured results (below) and a keyword baseline for comparison
