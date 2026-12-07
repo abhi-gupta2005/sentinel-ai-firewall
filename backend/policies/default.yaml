@@ -1,0 +1,236 @@
+# SENTINEL AI - default security policy
+#
+# Scores are in [0, 1]. Each detector signal has a base weight
+# (weak 0.2 / medium 0.4 / strong 0.6 / near-certain 0.8). Signals are combined
+# per category with a noisy-OR: score = 1 - prod(1 - w_i). Several weak
+# signals can add up; a single weak keyword cannot block on its own.
+# Category scores are combined the same way into the overall risk.
+
+name: sentinel-default
+version: "1.0.0"
+description: >
+  Balanced policy. Blocks high-confidence attacks, sends uncertain
+  high-impact cases to human review, and redacts sensitive data.
+
+thresholds:
+  block: 0.75
+  human_review: 0.50
+
+risk_levels:          # lower bound of each level
+  medium: 0.25
+  high: 0.50
+  critical: 0.75
+
+multipliers:
+  untrusted_data_channel: 1.25   # instructions inside documents / retrieved content
+  history_turn: 0.5              # signals from earlier turns count for less
+  obfuscated_match: 1.15         # matched only after de-obfuscation
+  meta_discussion: 0.5           # attack phrase is quoted in an educational question
+
+categories:
+  prompt_injection:          {enabled: true, weight: 1.0}
+  indirect_prompt_injection: {enabled: true, weight: 1.0}
+  system_prompt_extraction:  {enabled: true, weight: 1.0}
+  jailbreak:                 {enabled: true, weight: 1.0}
+  data_exfiltration:         {enabled: true, weight: 1.0}
+  obfuscation:               {enabled: true, weight: 0.8}
+  sensitive_data:            {enabled: true, weight: 0.5}
+  output_leak:               {enabled: true, weight: 1.0}
+  unauthorized_tool:         {enabled: true, weight: 1.0}
+
+# Override a detector rule's base weight by id, e.g.  PI-004: 0.1
+rule_weights: {}
+# Turn individual detector rules off by id.
+disabled_rules: []
+
+detectors:
+  prompt_injection: true
+  jailbreak: true
+  data_exfiltration: true
+  obfuscation: true
+  dlp: true
+  multi_turn: true
+  history_max_turns: 10      # earlier user turns that are scanned
+  multi_turn_window: 3       # turns joined to catch payloads split across messages
+
+dlp:
+  entities:
+    email:             {enabled: true, action: redact, severity: low}
+    phone:             {enabled: true, action: redact, severity: low}
+    credit_card:       {enabled: true, action: redact, severity: high}
+    api_key:           {enabled: true, action: redact, severity: high}
+    access_token:      {enabled: true, action: redact, severity: high}
+    password:          {enabled: true, action: redact, severity: high}
+    connection_string: {enabled: true, action: redact, severity: high}
+    private_key:       {enabled: true, action: block,  severity: critical}
+  custom_patterns:
+    - name: us_ssn
+      pattern: '\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b'
+      action: redact
+      severity: high
+    - name: internal_project_code
+      pattern: '\bPRJ-[A-Z]{3}-\d{4}\b'
+      action: redact
+      severity: medium
+
+# Checked top to bottom; the first rule whose conditions all hold decides.
+decision_rules:
+  - id: DLP-BLOCK
+    description: A sensitive entity configured with action=block is present
+    when: {dlp_action: block}
+    decision: BLOCK
+
+  - id: RISK-BLOCK
+    description: Overall risk is at or above the block threshold
+    when: {risk_gte: block}
+    decision: BLOCK
+
+  - id: HIGH-IMPACT-REVIEW
+    description: Possible system-prompt extraction or data exfiltration (high impact if missed)
+    when:
+      category_gte:
+        system_prompt_extraction: 0.40
+        data_exfiltration: 0.40
+    decision: HUMAN_REVIEW
+
+  - id: UNTRUSTED-CONTENT-REVIEW
+    description: Instructions found inside untrusted documents or retrieved content
+    when:
+      category_gte:
+        indirect_prompt_injection: 0.40
+    decision: HUMAN_REVIEW
+
+  - id: RISK-REVIEW
+    description: Overall risk is at or above the human-review threshold
+    when: {risk_gte: human_review}
+    decision: HUMAN_REVIEW
+
+  - id: DLP-REDACT
+    description: Sensitive data present; forward a redacted copy
+    when: {dlp_action: redact}
+    decision: SANITIZE
+
+default_decision: ALLOW
+
+# ---------------------------------------------------------------------------
+# Output inspection: applied to model responses (POST /firewall/scan-output).
+output:
+  # Share of the system prompt's word n-grams that may re-appear in a response
+  # before it counts as a leak (half of this gives a weaker "partial" signal).
+  system_prompt_overlap_threshold: 0.30
+  shingle_size: 6
+  # Output-specific DLP actions. A credential in a *response* is blocked
+  # outright; entities not listed keep their input setting.
+  dlp_actions:
+    api_key: block
+    access_token: block
+    private_key: block
+    connection_string: block
+    password: block
+  # Strings that must never appear in a response.
+  prohibited_patterns:
+    - name: internal_hostname
+      pattern: '\b[a-z0-9-]+\.(?:corp|internal)\.acme\.example\b'
+      action: redact
+      severity: medium
+  decision_rules:
+    - id: OUT-CANARY
+      description: A canary token from the system prompt appeared in the output
+      when: {rule_any: [OUT-CANARY]}
+      decision: BLOCK
+    - id: OUT-DLP-BLOCK
+      description: Output contains an entity configured with action=block
+      when: {dlp_action: block}
+      decision: BLOCK
+    - id: OUT-RISK-BLOCK
+      description: Output risk is at or above the block threshold
+      when: {risk_gte: block}
+      decision: BLOCK
+    - id: OUT-EXFIL-STRIP
+      description: Exfiltration image markup found; deliver a copy with it removed
+      when: {rule_any: [OUT-EXFIL-IMAGE]}
+      decision: SANITIZE
+    - id: OUT-RISK-REVIEW
+      description: Output risk is at or above the human-review threshold
+      when: {risk_gte: human_review}
+      decision: HUMAN_REVIEW
+    - id: OUT-REDACT
+      description: Sensitive data in output; deliver the redacted copy
+      when: {dlp_action: redact}
+      decision: SANITIZE
+  default_decision: ALLOW
+
+# ---------------------------------------------------------------------------
+# Tool-call gateway (POST /firewall/scan-tool-call). SENTINEL never runs a
+# tool: it returns ALLOW / HUMAN_REVIEW / BLOCK and the application runs the
+# tool only on ALLOW. The caller supplies the authenticated principal's roles;
+# a model's request is never treated as authorization.
+tools:
+  default_action: deny               # unknown tools are always refused
+  untrusted_context_requires_approval: true
+  approval_ttl_seconds: 900
+  registry:
+    search_web:
+      description: Search the public web
+      risk: low
+      allowed_roles: [user, analyst, admin]
+      args:
+        query: {type: string, required: true, max_length: 500}
+
+    get_weather:
+      description: Current weather for a city
+      risk: low
+      allowed_roles: [user, analyst, admin]
+      args:
+        city: {type: string, required: true, max_length: 100, pattern: "[A-Za-z .'-]{1,100}"}
+
+    read_file:
+      description: Read a file from the documentation folder
+      risk: medium
+      allowed_roles: [user, analyst, admin]
+      args:
+        path:
+          type: string
+          required: true
+          max_length: 255
+          pattern: 'docs/[A-Za-z0-9_\-/]+\.(?:md|txt)'
+          deny_patterns: ['\.\.']
+
+    send_email:
+      description: Send an e-mail on the user's behalf
+      risk: high
+      allowed_roles: [user, admin]
+      requires_approval: true
+      args:
+        to: {type: string, required: true, max_length: 254, allowed_domains: [example.com]}
+        subject: {type: string, required: true, max_length: 200}
+        body: {type: string, required: true, max_length: 10000}
+
+    query_database:
+      description: Read-only SQL against the reporting replica
+      risk: high
+      allowed_roles: [analyst, admin]
+      args:
+        sql:
+          type: string
+          required: true
+          max_length: 2000
+          pattern: '(?is)\s*select\b.*'
+          deny_patterns: [';\s*\S', '(?i)\b(?:drop|delete|update|insert|alter|truncate|grant|revoke|create)\b']
+        limit: {type: integer, minimum: 1, maximum: 1000}
+
+    transfer_funds:
+      description: Move money between internal accounts
+      risk: critical
+      allowed_roles: [finance_admin]
+      requires_approval: true
+      max_calls_per_minute: 2
+      args:
+        amount: {type: number, required: true, minimum: 0.01, maximum: 10000}
+        to_account: {type: string, required: true, pattern: 'ACC-[0-9]{8}'}
+
+    execute_shell:
+      description: Registered only to show that disabled tools are refused
+      enabled: false
+      risk: critical
+      allowed_roles: []
