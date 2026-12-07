@@ -1,0 +1,23 @@
+# docker compose up --build   ->  dashboard http://localhost:3000, API http://localhost:8000/docs
+services:
+  api:
+    build: ./backend
+    env_file: [{ path: .env, required: false }]
+    environment:
+      SENTINEL_DATABASE_URL: sqlite:////app/data/sentinel.db
+      SENTINEL_CORS_ORIGINS: http://localhost:3000
+    ports: ["8000:8000"]
+    volumes: [sentinel-data:/app/data]
+    restart: unless-stopped
+  dashboard:
+    build: ./frontend
+    environment:
+      SENTINEL_API_URL: http://api:8000
+      SENTINEL_API_KEY: ${SENTINEL_DASHBOARD_API_KEY:-}
+      SENTINEL_ADMIN_KEY: ${SENTINEL_ADMIN_API_KEY:-}
+      SENTINEL_DASHBOARD_ADMIN: ${SENTINEL_DASHBOARD_ADMIN:-false}
+    ports: ["3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  sentinel-data:

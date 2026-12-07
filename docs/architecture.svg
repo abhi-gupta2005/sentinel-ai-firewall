@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#e11d48"/>
+    </marker>
+    <style>
+      .t{font-size:15px;font-weight:600;fill:#0f172a}
+      .s{font-size:12px;fill:#334155}
+      .h{font-size:13px;font-weight:700;fill:#475569;letter-spacing:1px}
+      .ln{stroke:#475569;stroke-width:2;fill:none;marker-end:url(#a)}
+      .lr{stroke:#e11d48;stroke-width:2;fill:none;stroke-dasharray:6 4;marker-end:url(#r)}
+      .ld{stroke:#94a3b8;stroke-width:1.5;fill:none;stroke-dasharray:4 4;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#ffffff"/>
+  <text x="600" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">SENTINEL AI: request workflow</text>
+  <text x="600" y="56" text-anchor="middle" class="s">Every prompt, retrieved document, model output and tool call passes a security checkpoint before it is trusted</text>
+
+  <!-- zone: firewall -->
+  <rect x="190" y="80" width="820" height="440" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="6 4"/>
+  <text x="206" y="102" class="h">FASTAPI BACKEND</text>
+
+  <!-- client -->
+  <rect x="20" y="200" width="150" height="90" rx="12" fill="#e0f2fe" stroke="#0284c7"/>
+  <text x="95" y="235" text-anchor="middle" class="t">Client app</text>
+  <text x="95" y="255" text-anchor="middle" class="s">user prompt +</text>
+  <text x="95" y="271" text-anchor="middle" class="s">RAG documents</text>
+
+  <!-- middleware -->
+  <rect x="215" y="200" width="160" height="90" rx="12" fill="#f1f5f9" stroke="#64748b"/>
+  <text x="295" y="230" text-anchor="middle" class="t">API middleware</text>
+  <text x="295" y="250" text-anchor="middle" class="s">API key · rate limit</text>
+  <text x="295" y="266" text-anchor="middle" class="s">body limit · headers</text>
+  <text x="295" y="282" text-anchor="middle" class="s">request id</text>
+
+  <!-- input firewall -->
+  <rect x="405" y="120" width="250" height="245" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="530" y="146" text-anchor="middle" class="t">1. Input firewall</text>
+  <text x="425" y="172" class="s">• Normalise: Unicode, zero-width,</text>
+  <text x="437" y="188" class="s">homoglyphs, leetspeak, spacing</text>
+  <text x="425" y="208" class="s">• Decode: base64, hex, ROT13, URL</text>
+  <text x="425" y="228" class="s">• Detect: injection, jailbreak,</text>
+  <text x="437" y="244" class="s">role hijack, delimiter, exfil rules</text>
+  <text x="425" y="264" class="s">• Trust boundary: documents are</text>
+  <text x="437" y="280" class="s">untrusted (indirect injection)</text>
+  <text x="425" y="300" class="s">• DLP: keys, tokens, PII, cards</text>
+  <text x="425" y="320" class="s">• Fingerprints of known attacks</text>
+  <text x="425" y="344" class="s" font-weight="600">→ noisy-OR risk score 0-100</text>
+
+  <!-- policy -->
+  <rect x="685" y="170" width="150" height="150" rx="12" fill="#fef3c7" stroke="#d97706"/>
+  <text x="760" y="198" text-anchor="middle" class="t">2. Policy engine</text>
+  <text x="760" y="220" text-anchor="middle" class="s">YAML rules,</text>
+  <text x="760" y="236" text-anchor="middle" class="s">first match wins</text>
+  <text x="760" y="262" text-anchor="middle" class="s" fill="#059669" font-weight="600">ALLOW · SANITIZE</text>
+  <text x="760" y="280" text-anchor="middle" class="s" fill="#7c3aed" font-weight="600">HUMAN_REVIEW</text>
+  <text x="760" y="298" text-anchor="middle" class="s" fill="#e11d48" font-weight="600">BLOCK</text>
+
+  <!-- LLM -->
+  <rect x="1040" y="200" width="145" height="90" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="1112" y="232" text-anchor="middle" class="t">LLM provider</text>
+  <text x="1112" y="252" text-anchor="middle" class="s">Claude (Anthropic)</text>
+  <text x="1112" y="268" text-anchor="middle" class="s">or offline mock</text>
+
+  <!-- prompt builder -->
+  <rect x="865" y="200" width="125" height="90" rx="12" fill="#f1f5f9" stroke="#64748b"/>
+  <text x="927" y="230" text-anchor="middle" class="t">Safe prompt</text>
+  <text x="927" y="250" text-anchor="middle" class="s">system prompt +</text>
+  <text x="927" y="266" text-anchor="middle" class="s">canary, documents</text>
+  <text x="927" y="282" text-anchor="middle" class="s">fenced as data</text>
+
+  <!-- output inspector -->
+  <rect x="685" y="390" width="305" height="110" rx="12" fill="#ffe4e6" stroke="#e11d48"/>
+  <text x="837" y="414" text-anchor="middle" class="t">3. Output inspector</text>
+  <text x="705" y="438" class="s">• canary + system-prompt overlap (leaks)</text>
+  <text x="705" y="456" class="s">• DLP redaction of secrets / PII</text>
+  <text x="705" y="474" class="s">• exfiltration links/images stripped</text>
+  <text x="705" y="492" class="s">• "jailbroken" response patterns</text>
+
+  <!-- tool gateway -->
+  <rect x="405" y="390" width="250" height="110" rx="12" fill="#e0e7ff" stroke="#4f46e5"/>
+  <text x="530" y="414" text-anchor="middle" class="t">4. Tool-call gateway</text>
+  <text x="425" y="438" class="s">• default deny, roles, arg schemas</text>
+  <text x="425" y="456" class="s">• path / shell / SQLi / SSRF checks</text>
+  <text x="425" y="474" class="s">• one-time human approvals</text>
+  <text x="425" y="492" class="s">• never executes tools itself</text>
+
+  <!-- safe response -->
+  <rect x="215" y="400" width="160" height="90" rx="12" fill="#e0f2fe" stroke="#0284c7"/>
+  <text x="295" y="432" text-anchor="middle" class="t">Safe response</text>
+  <text x="295" y="452" text-anchor="middle" class="s">answer, sanitized</text>
+  <text x="295" y="468" text-anchor="middle" class="s">answer or refusal</text>
+
+  <!-- flows -->
+  <path class="ln" d="M170,245 L213,245"/>
+  <path class="ln" d="M375,245 L403,245"/>
+  <path class="ln" d="M655,245 L683,245"/>
+  <path class="ln" d="M835,245 L863,245"/>
+  <path class="ln" d="M990,245 L1038,245"/>
+  <path class="ln" d="M1112,290 L1112,445 L992,445"/>
+  <path class="ln" d="M685,445 L657,445"/>
+  <text x="671" y="436" text-anchor="middle" class="s" font-size="10">tool</text>
+  <path class="ln" d="M405,445 L377,445"/>
+  <path class="lr" d="M685,300 L668,300 L668,382 L295,382 L295,398"/>
+  <text x="760" y="342" text-anchor="middle" class="s" fill="#e11d48" font-weight="600">BLOCK / REVIEW:</text>
+  <text x="760" y="358" text-anchor="middle" class="s" fill="#e11d48" font-weight="600">model is never called</text>
+  <text x="1120" y="380" class="s">reply</text>
+
+  <!-- storage zone -->
+  <rect x="190" y="560" width="400" height="170" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="6 4"/>
+  <text x="206" y="582" class="h">AUDIT &amp; DATA</text>
+  <rect x="215" y="595" width="350" height="120" rx="12" fill="#f1f5f9" stroke="#64748b"/>
+  <text x="390" y="622" text-anchor="middle" class="t">SQLite event store</text>
+  <text x="235" y="646" class="s">security events (decision, risk, rule ids, masked preview)</text>
+  <text x="235" y="666" class="s">approvals · policy change log · benchmark runs</text>
+  <text x="235" y="690" class="s">no raw secrets: DLP findings keep only type + HMAC</text>
+
+  <!-- dashboard -->
+  <rect x="640" y="560" width="250" height="170" rx="16" fill="#0f172a"/>
+  <text x="765" y="590" text-anchor="middle" font-size="15" font-weight="600" fill="#f8fafc">Next.js SOC dashboard</text>
+  <text x="660" y="616" font-size="12" fill="#cbd5e1">Overview · Live Firewall</text>
+  <text x="660" y="636" font-size="12" fill="#cbd5e1">Red-Team Lab · Security Events</text>
+  <text x="660" y="656" font-size="12" fill="#cbd5e1">Configuration</text>
+  <text x="660" y="688" font-size="11" fill="#94a3b8">server-side proxy holds API keys;</text>
+  <text x="660" y="704" font-size="11" fill="#94a3b8">the browser never sees them</text>
+
+  <!-- benchmark -->
+  <rect x="930" y="560" width="250" height="170" rx="16" fill="#fff7ed" stroke="#ea580c"/>
+  <text x="1055" y="590" text-anchor="middle" class="t">Red-team benchmark</text>
+  <text x="950" y="616" class="s">300 synthetic cases: 50 direct, 50</text>
+  <text x="950" y="634" class="s">indirect, 50 jailbreak, 50 leakage,</text>
+  <text x="950" y="652" class="s">100 benign (incl. hard negatives)</text>
+  <text x="950" y="676" class="s">precision · recall · F1 · FPR · ASR</text>
+  <text x="950" y="694" class="s">latency · JSON/CSV · run compare</text>
+  <text x="950" y="714" class="s">vs keyword-blocklist baseline</text>
+
+  <path class="ld" d="M600,520 L480,593"/>
+  <path class="ld" d="M640,640 L567,640"/>
+  <path class="ld" d="M1010,560 L870,370"/>
+  <text x="905" y="548" class="s" fill="#64748b">replays cases</text>
+</svg>

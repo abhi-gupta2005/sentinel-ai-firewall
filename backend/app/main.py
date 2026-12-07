@@ -22,7 +22,7 @@ from app.config import Settings, get_settings
 from app.core.pipeline import FirewallEngine
 from app.core.policy import Policy, PolicyError, load_policy, parse_policy
 from app.db.session import create_db_engine, init_db, session_factory
-from app.db.store import ConfigStore, EventStore, SQLApprovalStore
+from app.db.store import BenchmarkStore, ConfigStore, EventStore, SQLApprovalStore
 from app.logging_config import configure_logging
 from app.providers.base import LLMProvider
 from app.providers.factory import create_provider
@@ -69,6 +69,7 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
             limiter=RateLimiter(settings.rate_limit_per_minute, settings.rate_limit_burst),
             policy_source=source,
             db_engine=db_engine,
+            benchmarks=BenchmarkStore(sessions),
         )
         app.state.sentinel = state
         if not settings.client_api_keys():

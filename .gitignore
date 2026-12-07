@@ -21,6 +21,8 @@ node_modules/
 .next/
 out/
 frontend/.env.local
+*.tsbuildinfo
+frontend/AGENTS.md
 
 # OS / editor
 .DS_Store

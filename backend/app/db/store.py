@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.models import ScanResultBase
 from app.core.policy import Policy
-from app.db.models import Approval, ConfigChange, SecurityEvent
+from app.db.models import Approval, BenchmarkRun, ConfigChange, SecurityEvent
 from app.tools.approvals import (
     ApprovalError,
     ApprovalRecord,
@@ -426,3 +426,66 @@ class ConfigStore:
         with self._sessions() as s:
             rows = s.scalars(select(ConfigChange).order_by(ConfigChange.id.desc()).limit(limit)).all()
             return [self._summary(r) for r in rows]
+
+
+class BenchmarkStore:
+    """Benchmark runs. Results hold case ids, decisions and rule ids, never case text."""
+
+    def __init__(self, sessions: sessionmaker[Session]):
+        self._sessions = sessions
+
+    def save(self, run: dict[str, Any]) -> None:
+        meta = run["meta"]
+        row = BenchmarkRun(
+            id=meta["run_id"],
+            created_at=datetime.fromisoformat(meta["created_at"]),
+            detector=meta["detector"],
+            dataset_version=meta["dataset"]["version"],
+            dataset_sha256=meta["dataset"]["sha256"],
+            total_cases=meta["dataset"]["cases"],
+            meta=meta,
+            metrics=run["metrics"],
+            results=run["results"],
+        )
+        with self._sessions.begin() as s:
+            s.add(row)
+
+    @staticmethod
+    def _summary(row: BenchmarkRun) -> dict[str, Any]:
+        m = row.metrics
+        return {
+            "run_id": row.id,
+            "created_at": row.created_at,
+            "detector": row.detector,
+            "dataset_version": row.dataset_version,
+            "total_cases": row.total_cases,
+            "detection_rate": m["detection_rate"],
+            "attack_success_rate": m["attack_success_rate"],
+            "false_positive_rate": m["false_positive_rate"],
+            "precision": m["precision"],
+            "f1": m["f1"],
+            "accuracy": m["accuracy"],
+            "latency_p95_ms": m["latency_ms"]["p95"],
+        }
+
+    def list(self, limit: int = 50, detector: str | None = None) -> list[dict[str, Any]]:
+        stmt = select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc(), BenchmarkRun.id.desc()).limit(limit)
+        if detector:
+            stmt = stmt.where(BenchmarkRun.detector == detector)
+        with self._sessions() as s:
+            return [self._summary(r) for r in s.scalars(stmt).all()]
+
+    def get(self, run_id: str) -> dict[str, Any] | None:
+        with self._sessions() as s:
+            row = s.get(BenchmarkRun, run_id)
+            if row is None:
+                return None
+            return {"meta": row.meta, "metrics": row.metrics, "results": row.results}
+
+    def latest_per_detector(self) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        with self._sessions() as s:
+            for row in s.scalars(select(BenchmarkRun).order_by(BenchmarkRun.created_at.desc(), BenchmarkRun.id.desc())):
+                if row.detector not in out:
+                    out[row.detector] = {"meta": row.meta, "metrics": row.metrics}
+        return out

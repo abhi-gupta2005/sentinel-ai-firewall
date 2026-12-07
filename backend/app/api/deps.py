@@ -13,7 +13,7 @@ from app.api.security import RateLimiter, authenticate_client, authorize_admin
 from app.config import Settings
 from app.core.models import ScanResultBase
 from app.core.pipeline import FirewallEngine
-from app.db.store import ConfigStore, EventKind, EventStore, SQLApprovalStore
+from app.db.store import BenchmarkStore, ConfigStore, EventKind, EventStore, SQLApprovalStore
 from app.detectors.dlp import mask_secrets
 from app.providers.base import LLMProvider
 from app.tools.gateway import ToolGateway
@@ -34,6 +34,7 @@ class SentinelState:
     policy_source: str = "file"
     started_at: float = field(default_factory=time.time)
     db_engine: Any = None
+    benchmarks: BenchmarkStore | None = None
 
     def preview(self, text: str | None) -> str | None:
         """Short, secret-masked preview, or None when previews are disabled."""
