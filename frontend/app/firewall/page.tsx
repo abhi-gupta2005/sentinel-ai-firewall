@@ -34,7 +34,7 @@ export default function LiveFirewall() {
     setResult(null);
     try {
       if (mode === "input") {
-        const documents = doc.trim() ? [{ content: doc, source: "dashboard" }] : [];
+        const documents = doc.trim() ? [{ content: doc, source: "retrieved" }] : [];
         setResult(await api("firewall/scan", { body: { prompt: text, context_documents: documents } }));
       } else if (mode === "output") {
         setResult(await api("firewall/scan-output", { body: { output: text, use_server_system_prompt: true } }));
